@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayBook — Council Invoice Intake &amp; Verification</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b4d45'/%3E%3Cpath d='M10 8h8l4 4v12a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z' fill='none' stroke='white' stroke-width='2'/%3E%3Cpath d='M12 18l2.5 2.5L20 15' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="description" content="AI-assisted supplier invoice reader with deterministic duplicate-payment blocking, bank-change alerts, arithmetic checks, and human-in-the-loop approval triage for city council accounts teams." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" id="brand-home" href="#workbench">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="m9 15 2 2 4-4"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">DayBook</span>
+          <span class="brand-sub">Council AP Intake &amp; Triage</span>
+        </span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="nav-tab active" data-view="workbench" id="tab-workbench">Workbench</button>
+        <button class="nav-tab" data-view="ledger" id="tab-ledger">Ledger &amp; Suppliers</button>
+        <button class="nav-tab" data-view="questions" id="tab-questions">Questions &amp; Assumptions</button>
+        <button class="nav-tab" data-view="verification" id="tab-verification">Verification Log</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="engine-chip" id="engine-chip" title="Active extraction engine">
+          <span class="engine-dot"></span>
+          <span id="engine-label">Local PDF / OCR</span>
+        </span>
+        <input type="file" id="global-file-input" class="sr-only" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" />
+        <button class="btn btn-primary" id="btn-upload-top">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          Upload Invoice
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- VIEW 1: WORKBENCH -->
+    <section id="view-workbench" class="view-panel active">
+      <!-- Intake / Dropzone -->
+      <div id="intake-screen" class="intake-hero">
+        <div class="intake-header">
+          <h1>Check every invoice before a penny leaves the council.</h1>
+          <p>Upload a supplier PDF or scan to extract structured fields, verify arithmetic, catch duplicate payments, and flag bank-account changes with clear evidence for the clerk.</p>
+        </div>
+
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload invoice PDF or image">
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="12" y1="18" x2="12" y2="12"/>
+              <polyline points="9 15 12 12 15 15"/>
+            </svg>
+          </div>
+          <h2>Drop a PDF or scanned invoice here</h2>
+          <p>Supports digital PDFs, scanned PDFs, PNG, JPG, WebP, and TIFF (up to 15 MB). No API key required.</p>
+          <button type="button" class="btn btn-primary" id="btn-choose-file">Choose file from computer</button>
+        </div>
+
+        <div class="samples-section">
+          <div class="samples-heading">
+            <h3>Try a realistic test invoice</h3>
+            <span>Runs the real PDF/OCR extraction &amp; validation pipeline live against the seeded ledger</span>
+          </div>
+          <div class="sample-grid" id="sample-grid">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading state -->
+      <div id="loading-screen" class="loading-bar hidden">
+        <div class="spinner"></div>
+        <h2 style="margin:0 0 6px; font-size:16px;" id="loading-title">Reading document…</h2>
+        <p style="margin:0; color:var(--ink-muted); font-size:13px;">Running orientation check, PDF/OCR extraction, duplicate lookup, and arithmetic reconciliation.</p>
+      </div>
+
+      <!-- Split-Screen Reviewer -->
+      <div id="reviewer-screen" class="hidden">
+        <div class="doc-toolbar">
+          <div class="doc-toolbar-info">
+            <button class="btn btn-sm" id="btn-back-intake">&larr; Another invoice</button>
+            <span class="doc-filename" id="rev-filename">—</span>
+            <span class="doc-meta-chip" id="rev-engine">—</span>
+            <span class="doc-meta-chip" id="rev-conf">—</span>
+            <span class="doc-meta-chip" id="rev-time">—</span>
+          </div>
+          <div class="doc-toolbar-actions">
+            <button class="btn btn-sm" id="btn-export-json">Export JSON</button>
+            <button class="btn btn-sm" id="btn-export-csv">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="workbench-grid">
+          <!-- Left: Source Document Viewer -->
+          <div class="viewer-card">
+            <div class="viewer-head">
+              <div class="viewer-modes">
+                <button class="viewer-mode-btn active" id="mode-image-btn">Document</button>
+                <button class="viewer-mode-btn" id="mode-text-btn">Extracted Text</button>
+              </div>
+              <div class="viewer-controls" id="image-controls">
+                <button class="btn btn-sm" id="btn-toggle-boxes" title="Highlight lower-confidence OCR words">Highlights</button>
+                <button class="btn btn-sm" id="btn-zoom-out" aria-label="Zoom out">&minus;</button>
+                <span class="mono" style="font-size:12px; min-width:38px; text-align:center;" id="zoom-label">100%</span>
+                <button class="btn btn-sm" id="btn-zoom-in" aria-label="Zoom in">+</button>
+                <button class="btn btn-sm" id="btn-rotate-view" title="Rotate preview 90 degrees">&#8635;</button>
+              </div>
+            </div>
+            <div class="viewer-stage" id="viewer-stage">
+              <div class="page-canvas-wrap" id="page-canvas-wrap">
+                <img id="doc-page-img" alt="Uploaded invoice preview" />
+                <div class="ocr-overlay hidden" id="ocr-overlay"></div>
+              </div>
+              <pre class="raw-text-pane hidden" id="raw-text-pane"></pre>
+            </div>
+            <div class="viewer-foot">
+              <span id="viewer-page-info">Page 1 of 1</span>
+              <div style="display:flex; gap:6px;" id="page-nav-btns">
+                <button class="btn btn-sm" id="btn-prev-page" disabled>Prev</button>
+                <button class="btn btn-sm" id="btn-next-page" disabled>Next</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Structured Review Panel -->
+          <div class="review-stack">
+            <!-- Triage Verdict -->
+            <div class="triage-banner safe" id="triage-banner">
+              <div>
+                <div class="triage-eyebrow" id="triage-eyebrow">VERIFICATION RESULT</div>
+                <h2 class="triage-title" id="triage-headline">—</h2>
+                <p class="triage-summary" id="triage-summary">—</p>
+                <ul class="triage-reasons hidden" id="triage-reasons"></ul>
+              </div>
+              <div class="score-dial" title="Advisory readiness score (hard rules always govern hold/review)">
+                <div class="score-num" id="triage-score">—</div>
+                <div class="score-lbl">Readiness</div>
+              </div>
+            </div>
+
+            <!-- Pipeline warnings (deskew, OCR fallback, etc.) -->
+            <div class="warn-strip hidden" id="pipeline-warnings"></div>
+
+            <!-- Duplicate Alert Side-by-Side Comparison -->
+            <div class="card dup-card hidden" id="duplicate-card">
+              <div class="card-head">
+                <h3>Duplicate Payment Match Found</h3>
+                <span class="pill pill-hold" id="dup-match-badge">Match</span>
+              </div>
+              <div class="card-body" id="duplicate-body"></div>
+            </div>
+
+            <!-- Extracted Fields (Editable) -->
+            <div class="card">
+              <div class="card-head">
+                <h3>Extracted Invoice Fields</h3>
+                <span style="font-size:12px; color:var(--ink-muted);" id="edit-status-hint">Edit any field to re-run checks live</span>
+              </div>
+              <div class="card-body">
+                <div class="fields-grid" id="fields-grid"></div>
+              </div>
+            </div>
+
+            <!-- Line Items -->
+            <div class="card">
+              <div class="card-head">
+                <h3>Line Items &amp; Arithmetic Check</h3>
+                <button class="btn btn-sm" id="btn-add-line">+ Add line</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th style="width:42%;">Description</th>
+                      <th class="num" style="width:12%;">Qty</th>
+                      <th class="num" style="width:16%;">Unit Price</th>
+                      <th class="num" style="width:16%;">Line Total</th>
+                      <th style="width:9%; text-align:center;">Check</th>
+                      <th style="width:5%;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="line-items-body"></tbody>
+                </table>
+              </div>
+              <div class="math-bar" id="math-bar"></div>
+            </div>
+
+            <!-- Verification Checklist -->
+            <div class="card">
+              <div class="card-head">
+                <h3>Rule-by-Rule Verification Checklist</h3>
+                <span style="font-size:12px; color:var(--ink-muted);" id="checks-summary">—</span>
+              </div>
+              <div class="card-body">
+                <div class="checks-list" id="checks-list"></div>
+              </div>
+            </div>
+
+            <!-- Clerk Decision Bar -->
+            <div class="decision-bar">
+              <div class="decision-inputs">
+                <input type="text" class="field-input" id="reviewer-name" value="Sarah Patel" placeholder="Reviewer name" aria-label="Reviewer name" />
+                <input type="text" class="field-input" id="reviewer-note" placeholder="Optional clerk note (e.g. checked with highways supervisor)" aria-label="Reviewer note" />
+              </div>
+              <div class="decision-actions">
+                <span style="font-size:12px; color:var(--ink-muted);" id="changes-count-label">0 manual corrections</span>
+                <div class="decision-btns">
+                  <button class="btn btn-hold" id="btn-reject-dup">Reject Duplicate</button>
+                  <button class="btn btn-warn" id="btn-hold-flag">Hold / Escalate</button>
+                  <button class="btn btn-safe" id="btn-approve">Approve for Payment</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LEDGER & SUPPLIERS -->
+    <section id="view-ledger" class="view-panel">
+      <div class="section-header">
+        <div>
+          <h1>Ledger &amp; Supplier Master</h1>
+          <p>Recorded invoices checked for duplicates on every upload, plus approved supplier bank details and audit history.</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm" id="btn-open-supplier-modal">+ Add supplier</button>
+          <button class="btn btn-sm" id="btn-reset-demo">Reset demo data</button>
+        </div>
+      </div>
+
+      <div class="subtabs">
+        <button class="subtab active" data-subtab="ledger-invoices">Payment Ledger</button>
+        <button class="subtab" data-subtab="ledger-suppliers">Approved Suppliers</button>
+        <button class="subtab" data-subtab="ledger-audit">Audit Trail</button>
+      </div>
+
+      <div id="subtab-ledger-invoices">
+        <div class="filter-row">
+          <div class="filter-pills" id="ledger-filters">
+            <button class="filter-pill active" data-status="ALL">All</button>
+            <button class="filter-pill" data-status="PAID">Paid</button>
+            <button class="filter-pill" data-status="APPROVED">Approved</button>
+            <button class="filter-pill" data-status="FLAGGED">Flagged / Held</button>
+            <button class="filter-pill" data-status="REJECTED_DUPLICATE">Rejected Duplicates</button>
+          </div>
+          <input type="search" class="search-input" id="ledger-search" placeholder="Search vendor, invoice #, PO…" />
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Vendor</th>
+                  <th>PO #</th>
+                  <th>Invoice Date</th>
+                  <th class="num">Total</th>
+                  <th>Status</th>
+                  <th>Reviewer &amp; Note</th>
+                  <th>Recorded</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="subtab-ledger-suppliers" class="hidden">
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Approved Supplier</th>
+                  <th>VAT Number</th>
+                  <th>Sort Code</th>
+                  <th>Account No</th>
+                  <th>PO Prefix</th>
+                  <th>Terms</th>
+                </tr>
+              </thead>
+              <tbody id="suppliers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="subtab-ledger-audit" class="hidden">
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Event</th>
+                  <th>Actor</th>
+                  <th>Summary</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: QUESTIONS & ASSUMPTIONS -->
+    <section id="view-questions" class="view-panel">
+      <div class="doc-reader" id="doc-questions-content">
+        <p>Loading Questions &amp; Assumptions…</p>
+      </div>
+    </section>
+
+    <!-- VIEW 4: VERIFICATION LOG -->
+    <section id="view-verification" class="view-panel">
+      <div class="doc-reader" id="doc-verification-content">
+        <p>Loading Verification Log…</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add Supplier Modal -->
+  <div class="modal-backdrop hidden" id="supplier-modal">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="supplier-modal-title">
+      <div class="card-head">
+        <h3 id="supplier-modal-title">Add Approved Supplier</h3>
+        <button class="btn btn-sm btn-ghost" id="btn-close-supplier-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label class="field-label" for="sup-name">Supplier legal name *</label>
+          <input class="field-input" id="sup-name" placeholder="e.g. Meadowbrook Tree Care Ltd" />
+        </div>
+        <div class="fields-grid">
+          <div class="field-group">
+            <label class="field-label" for="sup-vat">VAT number</label>
+            <input class="field-input mono" id="sup-vat" placeholder="GB 991 3340 28" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="sup-po">PO prefix</label>
+            <input class="field-input mono" id="sup-po" placeholder="PO-PRK-" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="sup-sort">Bank sort code</label>
+            <input class="field-input mono" id="sup-sort" placeholder="55-20-18" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="sup-acct">Bank account no</label>
+            <input class="field-input mono" id="sup-acct" placeholder="33019842" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="btn-cancel-supplier">Cancel</button>
+        <button class="btn btn-primary" id="btn-save-supplier">Save to Master</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
