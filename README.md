@@ -1,68 +1,46 @@
-# The-Invoice-That-Almost-Got-Paid-DayBook-
-The Invoice That Almost Got Paid: DayBook
+# The Invoice That Almost Got Paid: DayBook
 
-DayBook reads supplier PDFs and scans, extracts invoice fields, and shows a clerk what looks safe to approve and what needs a human look.
+## The problem, in my words
+A council's accounts team retypes hundreds of supplier invoices a week. Mistakes slip through, and last month one was paid twice. A clerk needs extracted data they can trust, with a clear signal of what needs a human look.
 
-Status: incomplete. app/main.py, app/db.py, app/models.py and requirements.txt are not yet in the repository, so the app does not run.
+## Questions I asked (and the answers), and questions I'd still ask
+I had only the written brief, so no answers were received. The questions and what I assumed instead are in [QUESTIONS.md](QUESTIONS.md).
 
-The problem, in my words
+## Assumptions I made
+- One invoice per file, one clerk, a person approves every invoice.
+- Dates are day first; tax is added on top of line amounts.
+- No purchase order, supplier list or payment history is available.
+- Prototype uses fictional invoices only.
 
-A council's accounts team retypes hundreds of supplier invoices a week. Mistakes slip through, and last month one invoice was paid twice. A clerk needs extracted data they can check and trust.
+## What I built and how to run it
+A Streamlit app: upload a PDF or scan, see it beside editable fields, and get "Ready to approve" or "Needs review" with reasons.
 
-Questions I asked (and the answers), and questions I'd still ask
+- A vision model (Gemini) reads the invoice twice. Plain Python decides what needs review.
+- Checks: required fields, arithmetic, dates, duplicates and near-duplicates in SQLite, blur, and hidden PDF text.
+- Exact duplicates and unclear scans cannot be approved.
 
-I had only the written brief, so no answers were received. I would still ask:
+Run it:
 
-How did the double payment happen, and where is the payment history?
-May invoices be sent to a cloud AI? Where must data stay?
-Are purchase orders required? Is there an approved supplier list?
-What amount needs a second approver?
-How long must records be kept?
-Assumptions I made
-A person makes every decision; nothing is paid automatically.
-Defaults are UK style: GBP, day-first dates, £10,000 high-value limit, 180-day old-invoice warning. These need confirming with the council.
-Demo data is fictional.
-What I built and how to run it
-File	Purpose
-app/extractor.py	Reads PDF text; OCR for scans with rotation and skew correction
-app/parser.py	Extracts fields from text
-app/llm_extractor.py	Optional Gemini extraction
-app/validator.py	Duplicate, supplier, bank, arithmetic, date and quality checks
-static/	Clerk screen (HTML, CSS, JavaScript)
+    pip install -r requirements.txt
+    streamlit run app.py
 
-Once the missing files are added: install Python 3.10+ and Tesseract OCR, then
+First create `.streamlit/secrets.toml` with `GEMINI_API_KEY = "your-key"`. `GEMINI_MODEL` changes the model.
 
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+Deploy on Render (Python): build `pip install -r requirements.txt`, start `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`, and add `GEMINI_API_KEY` under Environment.
 
-Open http://localhost:8000.
+Known limits: no login; SQLite can be wiped on free hosting; the blur cut-off is tuned on synthetic files; hidden-text detection can miss tricks; two reads can share a mistake; free-tier AI may use submitted data.
 
-Optional settings (environment variables): GEMINI_API_KEY, GEMINI_MODEL=gemini-3.5-flash-lite, HIGH_VALUE_THRESHOLD, STALE_INVOICE_DAYS. The code still defaults to the retired gemini-2.5-flash, so set the model. Without a key, extraction is local. With a key, document images and text go to Google.
+## How I checked it works
+- `pytest` (install `pytest`) tests the rules with hand-made data.
+- The page, blur check and hidden-text check were tested with a simulated AI and synthetic files.
+- Real AI extraction is **not yet verified**. See [VERIFICATION.md](VERIFICATION.md) for the 8 test invoices and results.
 
-Free hosting: a Docker web service on Render, with Tesseract installed in the Dockerfile. The free plan sleeps when idle, has little memory and loses local files on restart. Hugging Face Docker Spaces need a paid plan.
+## How I used AI tools
+I used Claude to write the code, rule tests, synthetic invoices and this documentation. The app uses Gemini to read invoices.
 
-How I checked it works
+## What I'd do next with more time
+1. Test on anonymised real invoices and measure field accuracy.
+2. Add login, approver identity and a hosted database.
+3. Check against purchase orders, the supplier list and payment history.
 
-The code was reviewed with AI help. Parts of parser.py and validator.py were run using stand-ins for the missing modules. The full app, OCR and screen were not tested.
-
-Known errors, not yet fixed:
-
-Consecutive invoice numbers can be blocked as duplicates.
-Indian number format (1,00,000.00) is read as 0.00.
-Unreadable dates raise no date warning.
-Some minus sign positions are lost.
-Vendor names containing "Oakridge" can be missed.
-The screen lets a clerk override a hold.
-Approval can use an outdated status just after an edit.
-Some AI replies can crash extraction.
-
-Other limits: no login; ₹ is labelled GBP; Invoice: INV-55 is not recognised.
-
-How I used AI tools
-
-AI tools were used to generate code and documentation, and to review the code for the errors above.
-
-What I'd do next with more time
-Add the missing files and fix the errors above, starting with duplicates and holds.
-Test at least 5 clean and messy invoices and record what the tool gets wrong.
-Add login, approver identity and a hosted database
+## Demo: <link to a 3–5 minute video>
